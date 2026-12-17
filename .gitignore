@@ -1,0 +1,27 @@
+# Gradle / Android Studio
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+bin/
+gen/
+out/
+
+# Firmas: NUNCA subir keystores ni contraseñas
+*.jks
+*.keystore
+keystore.properties
+
+# Build de la app (los esquemas de Room en app/schemas/ SÍ se versionan)
+/app/build/
+/app/release/

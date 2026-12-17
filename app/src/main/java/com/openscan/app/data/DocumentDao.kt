@@ -1,0 +1,21 @@
+package com.openscan.app.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface DocumentDao {
+    @Query("SELECT * FROM documents ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<DocumentEntity>>
+
+    @Insert
+    suspend fun insert(entity: DocumentEntity): Long
+
+    @Query("UPDATE documents SET name = :name, fileName = :fileName WHERE id = :id")
+    suspend fun rename(id: Long, name: String, fileName: String)
+
+    @Query("DELETE FROM documents WHERE id = :id")
+    suspend fun delete(id: Long)
+}

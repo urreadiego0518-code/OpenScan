@@ -1,0 +1,71 @@
+package com.openscan.app.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val CobaltPrimary = Color(0xFF0047AB)
+val CobaltOnPrimary = Color(0xFFFFFFFF)
+val CobaltContainer = Color(0xFFD9E2FF)
+val CobaltOnContainer = Color(0xFF001A41)
+
+val SlateSecondary = Color(0xFF4A5F83)
+val SlateOnSecondary = Color(0xFFFFFFFF)
+val SlateContainer = Color(0xFFD6E3FF)
+val SlateOnContainer = Color(0xFF001B3E)
+
+val TealTertiary = Color(0xFF00796B)
+val TealOnTertiary = Color(0xFFFFFFFF)
+val TealContainer = Color(0xFF9CF2E3)
+val TealOnContainer = Color(0xFF00201C)
+
+val LightBackground = Color(0xFFF8FAFD)
+val LightOnBackground = Color(0xFF191C20)
+val LightSurface = Color(0xFFF8FAFD)
+val LightOnSurface = Color(0xFF191C20)
+val LightSurfaceVariant = Color(0xFFDFE3EB)
+val LightOnSurfaceVariant = Color(0xFF43474E)
+val LightOutline = Color(0xFF737780)
+val LightOutlineVariant = Color(0xFFC3C6CF)
+val LightSurfaceLowest = Color(0xFFFFFFFF)
+val LightSurfaceLow = Color(0xFFF2F4F9)
+val LightSurfaceContainer = Color(0xFFECEEF3)
+val LightSurfaceHigh = Color(0xFFE6E8ED)
+val LightSurfaceHighest = Color(0xFFE0E2E7)
+
+val ErrorLight = Color(0xFFBA1A1A)
+val OnErrorLight = Color(0xFFFFFFFF)
+val ErrorContainerLight = Color(0xFFFFDAD6)
+val OnErrorContainerLight = Color(0xFF410002)
+
+val CobaltPrimaryDark = Color(0xFFAFC6FF)
+val CobaltOnPrimaryDark = Color(0xFF002D6C)
+val CobaltContainerDark = Color(0xFF0F4399)
+val CobaltOnContainerDark = Color(0xFFD9E2FF)
+
+val SlateSecondaryDark = Color(0xFFB2C7F1)
+val SlateOnSecondaryDark = Color(0xFF1A3153)
+val SlateContainerDark = Color(0xFF32476A)
+val SlateOnContainerDark = Color(0xFFD6E3FF)
+
+val TealTertiaryDark = Color(0xFF53DBC9)
+val TealOnTertiaryDark = Color(0xFF003731)
+val TealContainerDark = Color(0xFF005048)
+val TealOnContainerDark = Color(0xFF74F8E5)
+
+val DarkBackground = Color(0xFF0F1319)
+val DarkOnBackground = Color(0xFFE2E2E9)
+val DarkSurface = Color(0xFF0F1319)
+val DarkOnSurface = Color(0xFFE2E2E9)
+val DarkSurfaceVariant = Color(0xFF43474F)
+val DarkOnSurfaceVariant = Color(0xFFC3C6CF)
+val DarkOutline = Color(0xFF8D9199)
+val DarkOutlineVariant = Color(0xFF43474F)
+val DarkSurfaceLowest = Color(0xFF0A0E13)
+val DarkSurfaceLow = Color(0xFF171C21)
+val DarkSurfaceContainer = Color(0xFF1B2025)
+val DarkSurfaceHigh = Color(0xFF262A30)
+val DarkSurfaceHighest = Color(0xFF30353B)
+
+val ErrorDark = Color(0xFFFFB4AB)
+val OnErrorDark = Color(0xFF690005)
+val ErrorContainerDark = Color(0xFF93000A)
+val OnErrorContainerDark = Color(0xFFFFDAD6)
