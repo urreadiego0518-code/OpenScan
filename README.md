@@ -31,20 +31,18 @@
 
 ## 📱 Capturas / Screenshots
 
-> Pon tus capturas en `screenshots/` y descomenta los `<img>` de abajo.
-> Put your screenshots in `screenshots/` and uncomment the `<img>` tags below.
-
-<!-- Descomenta cuando tengas las capturas / uncomment when screenshots exist:
 <table>
   <tr>
     <td width="33%"><img src="screenshots/home.png" alt="Home" width="100%"><br><sub><b>Inicio / Home</b></sub></td>
-    <td width="33%"><img src="screenshots/crop.png" alt="Crop" width="100%"><br><sub><b>Ajuste de esquinas / Crop</b></sub></td>
-    <td width="33%"><img src="screenshots/editor.png" alt="Editor" width="100%"><br><sub><b>Editor de páginas / Page editor</b></sub></td>
+    <td width="33%"><img src="screenshots/editor.png" alt="Editor" width="100%"><br><sub><b>Editor y filtros / Editor & filters</b></sub></td>
+    <td width="33%"><img src="screenshots/pdf-nombre.png" alt="Naming" width="100%"><br><sub><b>Nombrar el PDF / Name the PDF</b></sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="screenshots/pdf-listo.png" alt="Done" width="100%"><br><sub><b>PDF listo / PDF ready</b></sub></td>
+    <td width="33%"><img src="screenshots/historial.png" alt="History" width="100%"><br><sub><b>Historial / History</b></sub></td>
+    <td width="33%"><img src="screenshots/historial-menu.png" alt="History menu" width="100%"><br><sub><b>Opciones del documento / Document options</b></sub></td>
   </tr>
 </table>
--->
-
-*(Capturas pendientes — / screenshots pending)*
 
 ---
 
