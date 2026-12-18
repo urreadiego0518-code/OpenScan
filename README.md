@@ -142,10 +142,10 @@ El APK se publica en **GitHub Releases** (no está en Google Play y no hay suscr
 https://github.com/<USUARIO>/<REPO>/releases/download/<TAG>/OpenScan-<versión>-debug.apk
 ```
 
-Por ejemplo, con usuario `TU_USUARIO`, repo `OpenScan` y tag `v1.0.0`:
+Por ejemplo, con usuario `urreadiego0518-code`, repo `OpenScan` y tag `v1.0.0`:
 
 ```
-https://github.com/TU_USUARIO/OpenScan/releases/download/v1.0.0/OpenScan-1.0.0-debug.apk
+https://github.com/urreadiego0518-code/OpenScan/releases/download/v1.0.0/OpenScan-1.0.0-debug.apk
 ```
 
 ### 🇬🇧 English
@@ -164,10 +164,10 @@ The APK is published on **GitHub Releases** (not on Google Play, no subscription
 https://github.com/<USER>/<REPO>/releases/download/<TAG>/OpenScan-<version>-debug.apk
 ```
 
-For example, with user `YOUR_USER`, repo `OpenScan` and tag `v1.0.0`:
+For example, with user `urreadiego0518-code`, repo `OpenScan` and tag `v1.0.0`:
 
 ```
-https://github.com/YOUR_USER/OpenScan/releases/download/v1.0.0/OpenScan-1.0.0-debug.apk
+https://github.com/urreadiego0518-code/OpenScan/releases/download/v1.0.0/OpenScan-1.0.0-debug.apk
 ```
 
 ---
@@ -243,5 +243,5 @@ Everything is processed on the device. PDFs live in `filesDir/pdfs/` (app-privat
 [MIT](LICENSE) — haz fork, modifica y comparte. / fork, modify and share.
 
 <div align="center">
-  <sub>Hecho a mano en México · Built in Mexico — <a href="https://github.com/TU_USUARIO">TU_USUARIO</a></sub>
+  <sub>Hecho a mano en México · Built in Mexico — <a href="https://github.com/urreadiego0518-code">urreadiego0518-code</a></sub>
 </div>
