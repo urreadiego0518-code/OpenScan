@@ -77,7 +77,6 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.exifinterface)
-    implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
 }

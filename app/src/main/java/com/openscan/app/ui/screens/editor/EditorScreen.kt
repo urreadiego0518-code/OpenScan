@@ -66,9 +66,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.openscan.app.R
 import com.openscan.app.core.FileShare
 import com.openscan.app.core.formatFileSize
 import com.openscan.app.domain.ScanFilter
@@ -110,7 +112,7 @@ fun EditorScreen(
         if (uri != null && source != null) {
             scope.launch {
                 val ok = FileShare.saveCopy(context, source, uri)
-                Toast.makeText(context, if (ok) "PDF guardado." else "No se pudo guardar el PDF.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(if (ok) R.string.editor_save_copy_ok else R.string.editor_save_copy_fail), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -133,10 +135,10 @@ fun EditorScreen(
                     IconButton(onClick = requestLeave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver") }
                 },
                 actions = {
-                    IconButton(onClick = onAddFromCamera) { Icon(Icons.Outlined.CameraAlt, "Añadir con la cámara") }
+                    IconButton(onClick = onAddFromCamera) { Icon(Icons.Outlined.CameraAlt, stringResource(R.string.editor_add_camera)) }
                     IconButton(onClick = {
                         pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Icon(Icons.Outlined.PhotoLibrary, "Añadir desde la galería") }
+                    }) { Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.editor_add_gallery)) }
                 }
             )
         },
@@ -174,11 +176,21 @@ fun EditorScreen(
                 }
 
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ActionItem(Icons.Outlined.Crop, "Recortar") { onCrop(selected.id) }
-                    ActionItem(Icons.Outlined.Rotate90DegreesCw, "Rotar") { vm.rotate(selected.id) }
-                    ActionItem(Icons.AutoMirrored.Outlined.ArrowBack, "Mover", enabled = index > 0) { vm.move(selected.id, -1) }
-                    ActionItem(Icons.AutoMirrored.Outlined.ArrowForward, "Mover", enabled = index < pages.lastIndex) { vm.move(selected.id, +1) }
-                    ActionItem(Icons.Outlined.Delete, "Eliminar") { vm.delete(selected.id) }
+                    ActionItem(Icons.Outlined.Crop, stringResource(R.string.editor_crop)) { onCrop(selected.id) }
+                    ActionItem(Icons.Outlined.Rotate90DegreesCw, stringResource(R.string.editor_rotate)) { vm.rotate(selected.id) }
+                    ActionItem(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        label = stringResource(R.string.editor_move_short),
+                        contentDescription = stringResource(R.string.editor_move_left),
+                        enabled = index > 0
+                    ) { vm.move(selected.id, -1) }
+                    ActionItem(
+                        icon = Icons.AutoMirrored.Outlined.ArrowForward,
+                        label = stringResource(R.string.editor_move_short),
+                        contentDescription = stringResource(R.string.editor_move_right),
+                        enabled = index < pages.lastIndex
+                    ) { vm.move(selected.id, +1) }
+                    ActionItem(Icons.Outlined.Delete, stringResource(R.string.editor_delete)) { vm.delete(selected.id) }
                 }
 
                 Row(
@@ -193,7 +205,7 @@ fun EditorScreen(
                             label = { Text(filter.label) }
                         )
                     }
-                    TextButton(onClick = { vm.setFilterForAll(selected.filter) }) { Text("Aplicar a todas") }
+                    TextButton(onClick = { vm.setFilterForAll(selected.filter) }) { Text(stringResource(R.string.editor_apply_all)) }
                 }
 
                 LazyRow(
@@ -322,6 +334,8 @@ fun EditorScreen(
                 if (file != null) {
                     saveSource = file
                     saveCopy.launch(file.name)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.editor_save_copy_missing), Toast.LENGTH_LONG).show()
                 }
             },
             onFinish = {
@@ -369,9 +383,15 @@ private fun ExportDoneDialog(
 }
 
 @Composable
-private fun ActionItem(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun ActionItem(
+    icon: ImageVector,
+    label: String,
+    contentDescription: String = label,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = label) }
+        IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = contentDescription) }
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

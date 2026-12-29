@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Docluma</string>
+    <string name="home_subtitle">Turn photos into ready-to-share PDFs. Free, no accounts, no internet.</string>
+    <string name="home_scan">Scan with camera</string>
+    <string name="home_import">Import from gallery</string>
+    <string name="home_my_pdfs">My PDFs</string>
+    <string name="home_docs_empty">No documents yet</string>
+    <string name="home_docs_one">1 saved document</string>
+    <string name="home_docs_many">%1$d saved documents</string>
+    <string name="home_privacy">100% local: your files never leave your device. No ads, no subscriptions.</string>
+    <string name="home_importing">Importing images…</string>
+
+    <string name="camera_close">Close</string>
+    <string name="camera_done">Done</string>
+    <string name="camera_flash_on">Turn off flash</string>
+    <string name="camera_flash_off">Turn on flash</string>
+    <string name="camera_take_photo">Take photo</string>
+    <string name="camera_error_init">Could not start the camera on this device.</string>
+    <string name="camera_error_capture">Could not take the photo. Please try again.</string>
+    <string name="camera_retry">Retry</string>
+    <string name="camera_dismiss">Dismiss</string>
+    <string name="camera_perm_title">Camera access required</string>
+    <string name="camera_perm_body">Docluma uses the camera only to scan your documents. Photos are processed on your device and never sent to any server.</string>
+    <string name="camera_perm_grant">Grant permission</string>
+    <string name="camera_perm_settings">Open app settings</string>
+    <string name="camera_back">Back</string>
+
+    <string name="editor_crop">Crop</string>
+    <string name="editor_rotate">Rotate</string>
+    <string name="editor_move_left">Move left</string>
+    <string name="editor_move_right">Move right</string>
+    <string name="editor_move_short">Move</string>
+    <string name="editor_delete">Delete</string>
+    <string name="editor_apply_all">Apply to all</string>
+    <string name="editor_add_camera">Add from camera</string>
+    <string name="editor_add_gallery">Add from gallery</string>
+    <string name="editor_save_copy_missing">The PDF file is no longer available to save a copy.</string>
+    <string name="editor_save_copy_ok">PDF saved.</string>
+    <string name="editor_save_copy_fail">Could not save the PDF.</string>
+</resources>

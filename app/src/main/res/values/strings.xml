@@ -1,4 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenScan</string>
+    <string name="app_name">Docluma</string>
+    <string name="home_subtitle">Convierte fotos en PDFs listos para compartir. Gratis, sin cuentas y sin internet.</string>
+    <string name="home_scan">Escanear con la cámara</string>
+    <string name="home_import">Importar desde la galería</string>
+    <string name="home_my_pdfs">Mis PDFs</string>
+    <string name="home_docs_empty">Aún no tienes documentos</string>
+    <string name="home_docs_one">1 documento guardado</string>
+    <string name="home_docs_many">%1$d documentos guardados</string>
+    <string name="home_privacy">100% local: tus archivos nunca salen del dispositivo. Sin anuncios ni suscripciones.</string>
+    <string name="home_importing">Importando imágenes…</string>
+
+    <string name="camera_close">Cerrar</string>
+    <string name="camera_done">Listo</string>
+    <string name="camera_flash_on">Desactivar flash</string>
+    <string name="camera_flash_off">Activar flash</string>
+    <string name="camera_take_photo">Tomar foto</string>
+    <string name="camera_error_init">No se pudo iniciar la cámara de este dispositivo.</string>
+    <string name="camera_error_capture">No se pudo tomar la foto. Inténtalo de nuevo.</string>
+    <string name="camera_retry">Reintentar</string>
+    <string name="camera_dismiss">Cerrar aviso</string>
+    <string name="camera_perm_title">Necesitamos acceso a la cámara</string>
+    <string name="camera_perm_body">Docluma usa la cámara solo para fotografiar tus documentos. Las fotos se procesan en tu dispositivo y nunca se envían a ningún servidor.</string>
+    <string name="camera_perm_grant">Conceder permiso</string>
+    <string name="camera_perm_settings">Abrir ajustes de la app</string>
+    <string name="camera_back">Volver</string>
+
+    <string name="editor_crop">Recortar</string>
+    <string name="editor_rotate">Rotar</string>
+    <string name="editor_move_left">Mover izquierda</string>
+    <string name="editor_move_right">Mover derecha</string>
+    <string name="editor_move_short">Mover</string>
+    <string name="editor_delete">Eliminar</string>
+    <string name="editor_apply_all">Aplicar a todas</string>
+    <string name="editor_add_camera">Añadir con la cámara</string>
+    <string name="editor_add_gallery">Añadir desde la galería</string>
+    <string name="editor_save_copy_missing">El archivo PDF ya no está disponible para guardar una copia.</string>
+    <string name="editor_save_copy_ok">PDF guardado.</string>
+    <string name="editor_save_copy_fail">No se pudo guardar el PDF.</string>
 </resources>

@@ -15,16 +15,34 @@ import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
+
+/** Datos de una página ya codificada en JPEG listos para incrustarse en el PDF. */
+class EncodedPage(val width: Int, val height: Int, val jpeg: ByteArray)
 
 /**
  * Genera PDFs incrustando cada página como JPEG (DCTDecode): archivos pequeños y sin dependencias.
  * Cada página usa un lado largo de 842 pt (A4) y conserva la proporción de la imagen.
  */
-class PdfGenerator {
-
+open class PdfGenerator(
+    private val pageEncoder: (page: ScanPage, index: Int) -> EncodedPage = { page, index ->
+        val bitmap = ImageProcessor.renderPage(page)
+            ?: throw IOException("No se pudo procesar la página ${index + 1}.")
+        val width = bitmap.width
+        val height = bitmap.height
+        val jpeg = try {
+            ByteArrayOutputStream(512 * 1024).also {
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)
+            }.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+        EncodedPage(width, height, jpeg)
+    }
+) {
     /** Escribe el PDF en [target]. Devuelve el tamaño en bytes. */
-    suspend fun generate(
+    open suspend fun generate(
         pages: List<ScanPage>,
         target: File,
         title: String,
@@ -40,24 +58,16 @@ class PdfGenerator {
                 writer.writeHeader()
                 pages.forEachIndexed { index, page ->
                     ensureActive()
-                    val bitmap = ImageProcessor.renderPage(page)
-                        ?: throw IOException("No se pudo procesar la página ${index + 1}.")
-                    val width = bitmap.width
-                    val height = bitmap.height
-                    val jpeg = try {
-                        ByteArrayOutputStream(512 * 1024).also {
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)
-                        }.toByteArray()
-                    } finally {
-                        bitmap.recycle()
-                    }
-                    writer.writePage(index, width, height, jpeg)
+                    val encoded = pageEncoder(page, index)
+                    writer.writePage(index, encoded.width, encoded.height, encoded.jpeg)
                     onProgress(index + 1, pages.size)
                 }
                 writer.writeTrailer(title)
             }
 
-            if (target.exists()) target.delete()
+            if (target.exists() && !target.delete()) {
+                throw IOException("No se pudo reemplazar el archivo PDF existente.")
+            }
             if (!tmp.renameTo(target)) throw IOException("No se pudo guardar el PDF.")
             Result.success(target.length())
         } catch (e: CancellationException) {
@@ -169,10 +179,10 @@ private class PdfFileWriter(
     fun writeTrailer(title: String) {
         val titleHex = "FEFF" + title.toByteArray(Charsets.UTF_16BE)
             .joinToString("") { "%02X".format(it.toInt() and 0xFF) }
-        val date = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
+        val date = formatPdfDate(Date())
 
         beginObject(infoObject)
-        text("<< /Title <$titleHex> /Creator (OpenScan) /Producer (OpenScan) /CreationDate (D:$date) >>\n")
+        text("<< /Title <$titleHex> /Creator (Docluma) /Producer (Docluma) /CreationDate (D:$date) >>\n")
         endObject()
 
         val xrefPosition = out.count
@@ -182,5 +192,16 @@ private class PdfFileWriter(
         offsets.forEach { text(String.format(Locale.US, "%010d 00000 n \n", it)) }
         text("trailer\n<< /Size $total /Root 1 0 R /Info $infoObject 0 R >>\n")
         text("startxref\n$xrefPosition\n%%EOF\n")
+    }
+
+    private fun formatPdfDate(now: Date): String {
+        val base = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(now)
+        val offsetMillis = TimeZone.getDefault().getOffset(now.time)
+        val totalMinutes = offsetMillis / 60_000
+        val sign = if (totalMinutes >= 0) "+" else "-"
+        val absMinutes = kotlin.math.abs(totalMinutes)
+        val hh = absMinutes / 60
+        val mm = absMinutes % 60
+        return String.format(Locale.US, "%s%s%02d'%02d'", base, sign, hh, mm)
     }
 }

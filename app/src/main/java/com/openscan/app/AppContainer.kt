@@ -1,6 +1,7 @@
 package com.openscan.app
 
 import android.content.Context
+import android.util.Log
 import com.openscan.app.core.PdfGenerator
 import com.openscan.app.data.AppDatabase
 import com.openscan.app.data.DocumentRepository
@@ -12,8 +13,19 @@ class AppContainer(context: Context) {
     val repository = DocumentRepository(
         dao = AppDatabase.build(context).documentDao(),
         storage = storage,
-        pdfGenerator = PdfGenerator()
+        pdfGenerator = PdfGenerator(),
+        onDiagnostic = { message ->
+            when {
+                message.startsWith("CRÍTICO") -> Log.e(TAG, message)
+                message.startsWith("ADVERTENCIA") -> Log.w(TAG, message)
+                else -> Log.i(TAG, message)
+            }
+        }
     )
+
+    private companion object {
+        const val TAG = "DoclumaStorage"
+    }
 }
 
 val android.content.Context.container: AppContainer

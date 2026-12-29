@@ -51,12 +51,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -65,10 +68,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.openscan.app.R
 import com.openscan.app.ui.components.pagesLabel
 import com.openscan.app.ui.screens.editor.SessionViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -100,13 +105,14 @@ fun CameraScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val pageCount = state.pages.size
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
 
     fun cameraGranted() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
     var hasPermission by remember { mutableStateOf(cameraGranted()) }
-    var permissionAsked by remember { mutableStateOf(false) }
+    var permissionAsked by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
         permissionAsked = true
@@ -123,11 +129,13 @@ fun CameraScreen(
         ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
     }
     var camera by remember { mutableStateOf<Camera?>(null) }
-    var cameraError by remember { mutableStateOf<String?>(null) }
+    var cameraInitError by remember { mutableStateOf<String?>(null) }
+    var captureError by remember { mutableStateOf<String?>(null) }
+    var cameraRetryTick by remember { mutableStateOf(0) }
     var capturing by remember { mutableStateOf(false) }
     var flashOn by remember { mutableStateOf(false) }
 
-    LaunchedEffect(hasPermission) {
+    LaunchedEffect(hasPermission, cameraRetryTick) {
         if (!hasPermission) return@LaunchedEffect
         try {
             val provider = context.awaitCameraProvider()
@@ -140,7 +148,7 @@ fun CameraScreen(
                 preview,
                 imageCapture
             )
-            cameraError = null
+            cameraInitError = null
             try {
                 awaitCancellation()
             } finally {
@@ -150,7 +158,7 @@ fun CameraScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            cameraError = "No se pudo iniciar la cámara de este dispositivo."
+            cameraInitError = context.getString(R.string.camera_error_init)
         }
     }
 
@@ -171,24 +179,36 @@ fun CameraScreen(
     fun capture() {
         if (capturing) return
         capturing = true
-        val file: File = vm.newCaptureFile()
-        val options = ImageCapture.OutputFileOptions.Builder(file).build()
-        imageCapture.takePicture(
-            options,
-            ContextCompat.getMainExecutor(context),
-            object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    capturing = false
-                    vm.addCapture(file)
-                }
-
-                override fun onError(exception: ImageCaptureException) {
-                    capturing = false
-                    file.delete()
-                    cameraError = "No se pudo tomar la foto. Inténtalo de nuevo."
-                }
+        scope.launch {
+            val file: File = try {
+                vm.createCaptureFile()
+            } catch (e: CancellationException) {
+                capturing = false
+                throw e
+            } catch (_: Exception) {
+                capturing = false
+                captureError = context.getString(R.string.camera_error_capture)
+                return@launch
             }
-        )
+            val options = ImageCapture.OutputFileOptions.Builder(file).build()
+            imageCapture.takePicture(
+                options,
+                ContextCompat.getMainExecutor(context),
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                        capturing = false
+                        captureError = null
+                        vm.addCapture(file)
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        capturing = false
+                        vm.releaseCaptureFile(file)
+                        captureError = context.getString(R.string.camera_error_capture)
+                    }
+                }
+            )
+        }
     }
 
     Scaffold(
@@ -219,29 +239,74 @@ fun CameraScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = leave) { Icon(Icons.Filled.Close, "Cerrar", tint = Color.White) }
+                IconButton(onClick = leave) { Icon(Icons.Filled.Close, stringResource(R.string.camera_close), tint = Color.White) }
                 if (camera?.cameraInfo?.hasFlashUnit() == true) {
                     IconButton(onClick = { flashOn = !flashOn }) {
                         Icon(
                             if (flashOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                            if (flashOn) "Desactivar flash" else "Activar flash",
+                            stringResource(if (flashOn) R.string.camera_flash_on else R.string.camera_flash_off),
                             tint = Color.White
                         )
                     }
                 }
             }
 
-            cameraError?.let {
-                Text(
-                    it,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
+            cameraInitError?.let { err ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Black.copy(alpha = 0.82f),
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(32.dp)
-                        .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-                        .padding(16.dp)
-                )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(err, color = Color.White, textAlign = TextAlign.Center)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            TextButton(onClick = { cameraInitError = null }) {
+                                Text(stringResource(R.string.camera_dismiss), color = Color.White)
+                            }
+                            Button(onClick = {
+                                cameraInitError = null
+                                cameraRetryTick++
+                            }) {
+                                Text(stringResource(R.string.camera_retry))
+                            }
+                        }
+                    }
+                }
+            }
+
+            captureError?.let { err ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Black.copy(alpha = 0.82f),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(32.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(err, color = Color.White, textAlign = TextAlign.Center)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            TextButton(onClick = { captureError = null }) {
+                                Text(stringResource(R.string.camera_dismiss), color = Color.White)
+                            }
+                            Button(onClick = {
+                                captureError = null
+                                capture()
+                            }) {
+                                Text(stringResource(R.string.camera_retry))
+                            }
+                        }
+                    }
+                }
             }
 
             if (hasPermission) {
@@ -268,7 +333,7 @@ fun CameraScreen(
                             .padding(8.dp)
                             .clip(CircleShape)
                             .background(if (capturing) Color.Gray else scheme.tertiary)
-                            .clickable(enabled = !capturing && camera != null, onClickLabel = "Tomar foto") { capture() },
+                            .clickable(enabled = !capturing && camera != null, onClickLabel = stringResource(R.string.camera_take_photo)) { capture() },
                         contentAlignment = Alignment.Center
                     ) {
                         if (capturing) CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 3.dp)
@@ -280,7 +345,7 @@ fun CameraScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary)
                         ) {
                             Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
-                            Text(" Listo")
+                            Text(" " + stringResource(R.string.camera_done))
                         }
                     }
                 }
@@ -301,17 +366,17 @@ private fun PermissionRationale(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Necesitamos acceso a la cámara", style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.camera_perm_title), style = MaterialTheme.typography.titleLarge, color = Color.White, textAlign = TextAlign.Center)
         Text(
-            "OpenScan usa la cámara solo para fotografiar tus documentos. Las fotos se procesan en tu dispositivo y nunca se envían a ningún servidor.",
+            stringResource(R.string.camera_perm_body),
             color = Color.White.copy(alpha = 0.8f),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(vertical = 16.dp)
         )
-        Button(onClick = onRequest) { Text("Conceder permiso") }
+        Button(onClick = onRequest) { Text(stringResource(R.string.camera_perm_grant)) }
         if (askedBefore) {
-            TextButton(onClick = onOpenSettings) { Text("Abrir ajustes de la app") }
+            TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.camera_perm_settings)) }
         }
-        TextButton(onClick = onBack) { Text("Volver") }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.camera_back)) }
     }
 }

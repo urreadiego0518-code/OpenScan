@@ -16,7 +16,10 @@ class OpenScanApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        // Limpia imágenes temporales de sesiones anteriores.
-        appScope.launch { container.storage.clearTemp() }
+        // Limpia únicamente archivos huérfanos en workDir y recupera cuarentenas .deleting de forma conservadora.
+        appScope.launch {
+            container.storage.clearInactiveTemp()
+            container.repository.recoverQuarantinedFiles()
+        }
     }
 }

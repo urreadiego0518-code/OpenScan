@@ -37,138 +37,159 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.openscan.app.R
 
 @Composable
 fun HomeScreen(
     documentCount: Int,
     isImporting: Boolean,
+    message: String? = null,
+    onConsumeMessage: () -> Unit = {},
     onScan: () -> Unit,
     onImport: (List<Uri>) -> Unit,
     onOpenHistory: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val snackbar = remember { SnackbarHostState() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         if (uris.isNotEmpty()) onImport(uris)
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(scheme.primaryContainer.copy(alpha = 0.55f), scheme.background)))
-    ) {
-        Column(
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            onConsumeMessage()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = Color.Transparent
+    ) { _ ->
+        Box(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .background(Brush.verticalGradient(listOf(scheme.primaryContainer.copy(alpha = 0.55f), scheme.background)))
         ) {
-            Spacer(Modifier.height(24.dp))
-            Box(
+            Column(
                 Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(scheme.primary),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(Icons.Outlined.DocumentScanner, null, Modifier.size(42.dp), tint = scheme.onPrimary)
-            }
-            Text("OpenScan", style = MaterialTheme.typography.headlineLarge, color = scheme.primary)
-            Text(
-                "Convierte fotos en PDFs listos para compartir. Gratis, sin cuentas y sin internet.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = scheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(16.dp))
-
-            Button(
-                onClick = onScan,
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = scheme.tertiary, contentColor = scheme.onTertiary)
-            ) {
-                Icon(Icons.Outlined.CameraAlt, null)
-                Spacer(Modifier.size(10.dp))
-                Text("Escanear con la cámara", style = MaterialTheme.typography.titleMedium)
-            }
-            OutlinedButton(
-                onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Icon(Icons.Outlined.PhotoLibrary, null)
-                Spacer(Modifier.size(10.dp))
-                Text("Importar desde la galería", style = MaterialTheme.typography.titleMedium)
-            }
-
-            Card(
-                onClick = onOpenHistory,
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLowest),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-            ) {
-                Row(
-                    Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                Spacer(Modifier.height(24.dp))
+                Box(
+                    Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(scheme.primary),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(scheme.secondaryContainer),
-                        contentAlignment = Alignment.Center
+                    Icon(Icons.Outlined.DocumentScanner, null, Modifier.size(42.dp), tint = scheme.onPrimary)
+                }
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge, color = scheme.primary)
+                Text(
+                    stringResource(R.string.home_subtitle),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+
+                Button(
+                    onClick = onScan,
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = scheme.tertiary, contentColor = scheme.onTertiary)
+                ) {
+                    Icon(Icons.Outlined.CameraAlt, null)
+                    Spacer(Modifier.size(10.dp))
+                    Text(stringResource(R.string.home_scan), style = MaterialTheme.typography.titleMedium)
+                }
+                OutlinedButton(
+                    onClick = {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Icon(Icons.Outlined.PhotoLibrary, null)
+                    Spacer(Modifier.size(10.dp))
+                    Text(stringResource(R.string.home_import), style = MaterialTheme.typography.titleMedium)
+                }
+
+                Card(
+                    onClick = onOpenHistory,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLowest),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Icon(Icons.Outlined.Folder, null, tint = scheme.onSecondaryContainer)
+                        Box(
+                            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(scheme.secondaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.Folder, null, tint = scheme.onSecondaryContainer)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.home_my_pdfs), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                when (documentCount) {
+                                    0 -> stringResource(R.string.home_docs_empty)
+                                    1 -> stringResource(R.string.home_docs_one)
+                                    else -> stringResource(R.string.home_docs_many, documentCount)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text("Mis PDFs", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            when (documentCount) {
-                                0 -> "Aún no tienes documentos"
-                                1 -> "1 documento guardado"
-                                else -> "$documentCount documentos guardados"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.home_privacy),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
-                Text(
-                    "100% local: tus archivos nunca salen del dispositivo. Sin anuncios ni suscripciones.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
-                )
-            }
-        }
-
-        if (isImporting) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(color = Color.White)
-                    Text("Importando imágenes…", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            if (isImporting) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator(color = Color.White)
+                        Text(stringResource(R.string.home_importing), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
         }

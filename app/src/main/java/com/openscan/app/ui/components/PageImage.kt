@@ -6,22 +6,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.openscan.app.core.BitmapCache
 import com.openscan.app.core.ImageProcessor
 import com.openscan.app.domain.ScanPage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /**
- * Muestra la página ya procesada (recorte + filtro + rotación).
- * Mantiene la imagen anterior mientras se calcula la nueva para evitar parpadeos.
+ * Muestra la página ya procesada (recorte + filtro + rotación) usando [BitmapCache].
+ * - Mantiene visible la imagen anterior durante el recálculo (sin parpadeos).
+ * - Coopera con cancelación: nunca inserta en caché ni actualiza la UI con un resultado obsoleto.
+ * - No llama a recycle() sobre bitmaps que puedan seguir siendo dibujados por Compose.
  */
 @Composable
 fun PageImage(
@@ -30,15 +39,49 @@ fun PageImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit
 ) {
-    val image by produceState<ImageBitmap?>(null, page, maxSide) {
-        value = withContext(Dispatchers.Default) {
-            try {
-                ImageProcessor.renderPage(page, maxSide)?.asImageBitmap()
-            } catch (e: OutOfMemoryError) {
-                null
+    val cacheKey = remember(page.id, page.sourcePath, page.quad, page.filter, page.rotation, maxSide) {
+        BitmapCache.keyFor(page, maxSide)
+    }
+    var image by remember(page.id) {
+        mutableStateOf(BitmapCache.get(cacheKey)?.asImageBitmap())
+    }
+    var renderedKey by remember(page.id) {
+        mutableStateOf(if (image != null) cacheKey else null)
+    }
+
+    LaunchedEffect(cacheKey) {
+        val cached = BitmapCache.get(cacheKey)
+        if (cached != null) {
+            if (isActive && renderedKey != cacheKey) {
+                image = cached.asImageBitmap()
+                renderedKey = cacheKey
             }
+            return@LaunchedEffect
+        }
+        val rendered = try {
+            withContext(Dispatchers.Default) {
+                val bmp = ImageProcessor.renderPage(
+                    page = page,
+                    maxOutputSide = maxSide,
+                    checkCancelled = { ensureActive() }
+                )
+                ensureActive()
+                if (bmp != null) {
+                    BitmapCache.put(cacheKey, bmp)
+                }
+                bmp
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+        if (rendered != null && isActive) {
+            image = rendered.asImageBitmap()
+            renderedKey = cacheKey
         }
     }
+
     Box(modifier, contentAlignment = Alignment.Center) {
         val current = image
         if (current != null) {

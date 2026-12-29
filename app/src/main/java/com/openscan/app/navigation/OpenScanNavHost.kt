@@ -47,6 +47,8 @@ fun OpenScanNavHost(
             HomeScreen(
                 documentCount = documents?.size ?: 0,
                 isImporting = sessionState.isImporting,
+                message = sessionState.message,
+                onConsumeMessage = session::consumeMessage,
                 onScan = { nav.navigate(Routes.CAMERA) { launchSingleTop = true } },
                 onImport = { uris -> session.importUris(uris) { added -> if (added > 0) nav.goToEditor() } },
                 onOpenHistory = { nav.navigate(Routes.HISTORY) { launchSingleTop = true } }

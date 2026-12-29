@@ -10,6 +10,9 @@ interface DocumentDao {
     @Query("SELECT * FROM documents ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<DocumentEntity>>
 
+    @Query("SELECT * FROM documents WHERE fileName = :fileName LIMIT 1")
+    suspend fun findByFileName(fileName: String): DocumentEntity?
+
     @Insert
     suspend fun insert(entity: DocumentEntity): Long
 

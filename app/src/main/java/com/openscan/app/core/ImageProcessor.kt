@@ -103,15 +103,25 @@ object ImageProcessor {
     fun loadPreview(path: String, maxSide: Int = 1600): Bitmap? =
         decodeSampled(maxSide) { openFile(path) }
 
-    fun renderThumbnail(page: ScanPage, maxSide: Int = 480): Bitmap? = renderPage(page, maxSide)
 
-    /** Aplica perspectiva, filtro y rotación. El llamador debe reciclar el bitmap devuelto. */
-    fun renderPage(page: ScanPage, maxOutputSide: Int = PDF_OUTPUT_SIDE): Bitmap? {
+    /**
+     * Aplica perspectiva, filtro y rotación. El llamador debe reciclar el bitmap devuelto.
+     * [checkCancelled] permite cooperar con cancelación de corrutinas entre etapas pesadas.
+     */
+    fun renderPage(
+        page: ScanPage,
+        maxOutputSide: Int = PDF_OUTPUT_SIDE,
+        checkCancelled: () -> Unit = {}
+    ): Bitmap? {
+        checkCancelled()
         val sourceSide = (maxOutputSide * 3 / 2).coerceIn(600, MAX_STORED_SIDE)
         val source = decodeSampled(sourceSide) { openFile(page.sourcePath) } ?: return null
+        checkCancelled()
         val quad = if (page.quad.isValid()) page.quad else Quad.full()
         val warped = warp(source, quad, maxOutputSide)
-        val filtered = applyFilter(warped, page.filter)
+        checkCancelled()
+        val filtered = applyFilter(warped, page.filter, checkCancelled)
+        checkCancelled()
         return rotate(filtered, page.rotation)
     }
 
@@ -155,11 +165,11 @@ object ImageProcessor {
     }
 
     /** Devuelve el bitmap filtrado y recicla [src] si genera uno nuevo. */
-    fun applyFilter(src: Bitmap, filter: ScanFilter): Bitmap {
+    fun applyFilter(src: Bitmap, filter: ScanFilter, checkCancelled: () -> Unit = {}): Bitmap {
         val result = when (filter) {
             ScanFilter.ORIGINAL -> return src
-            ScanFilter.DOCUMENT -> documentFilter(src)
-            ScanFilter.BLACK_WHITE -> blackWhiteFilter(src)
+            ScanFilter.DOCUMENT -> documentFilter(src, checkCancelled)
+            ScanFilter.BLACK_WHITE -> blackWhiteFilter(src, checkCancelled)
             ScanFilter.HIGH_CONTRAST -> highContrastFilter(src)
         }
         if (result !== src) src.recycle()
@@ -167,12 +177,12 @@ object ImageProcessor {
     }
 
     /** Quita sombras (normaliza por iluminación local), oscurece el texto y enfoca. Conserva color. */
-    private fun documentFilter(src: Bitmap): Bitmap {
+    private fun documentFilter(src: Bitmap, checkCancelled: () -> Unit = {}): Bitmap {
         val w = src.width
         val h = src.height
         val px = IntArray(w * h)
         src.getPixels(px, 0, w, 0, 0, w, h)
-        val bg = localMeanLuma(src)
+        val bg = localMeanLuma(src, checkCancelled)
         val lut = IntArray(256) { (255.0 * (it / 255.0).pow(1.4)).roundToInt() }
 
         for (i in px.indices) {
@@ -188,12 +198,12 @@ object ImageProcessor {
     }
 
     /** Umbral adaptativo: texto negro puro sobre papel blanco puro. */
-    private fun blackWhiteFilter(src: Bitmap): Bitmap {
+    private fun blackWhiteFilter(src: Bitmap, checkCancelled: () -> Unit = {}): Bitmap {
         val w = src.width
         val h = src.height
         val px = IntArray(w * h)
         src.getPixels(px, 0, w, 0, 0, w, h)
-        val bg = localMeanLuma(src)
+        val bg = localMeanLuma(src, checkCancelled)
 
         for (i in px.indices) {
             val p = px[i]
@@ -254,7 +264,7 @@ object ImageProcessor {
      * Luminancia media local por píxel (resolución completa) usando imagen integral
      * sobre una versión reducida 4x. Estima el fondo/iluminación del papel.
      */
-    private fun localMeanLuma(src: Bitmap): IntArray {
+    private fun localMeanLuma(src: Bitmap, checkCancelled: () -> Unit = {}): IntArray {
         val w = src.width
         val h = src.height
         val factor = 4
@@ -277,6 +287,7 @@ object ImageProcessor {
             }
         }
 
+        val smallMean = IntArray(sw * sh)
         val radius = max(6, max(sw, sh) / 16)
         for (y in 0 until sh) {
             val y0 = max(0, y - radius)
@@ -289,19 +300,38 @@ object ImageProcessor {
                     integral[y0 * stride + (x1 + 1)] -
                     integral[(y1 + 1) * stride + x0] +
                     integral[y0 * stride + x0]
-                val m = sum / area
-                sp[y * sw + x] = (0xFF shl 24) or (m shl 16) or (m shl 8) or m
+                smallMean[y * sw + x] = sum / area
             }
         }
 
-        val meanSmall = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
-        meanSmall.setPixels(sp, 0, sw, 0, 0, sw, sh)
-        val big = Bitmap.createScaledBitmap(meanSmall, w, h, true)
+        // Interpolación bilineal directa desde la grilla reducida 4x:
+        // evita crear un Bitmap ARGB_8888 completo y un IntArray temporal adicional.
         val out = IntArray(w * h)
-        big.getPixels(out, 0, w, 0, 0, w, h)
-        if (big !== meanSmall) big.recycle()
-        meanSmall.recycle()
-        for (i in out.indices) out[i] = out[i] and 0xFF
+        val scaleX = if (w > 1) (sw - 1).toFloat() / (w - 1) else 0f
+        val scaleY = if (h > 1) (sh - 1).toFloat() / (h - 1) else 0f
+        for (y in 0 until h) {
+            if ((y and 63) == 0) checkCancelled()
+            val fy = y * scaleY
+            val y0 = fy.toInt().coerceIn(0, sh - 1)
+            val y1 = min(sh - 1, y0 + 1)
+            val ty = fy - y0
+            val row0 = y0 * sw
+            val row1 = y1 * sw
+            val outRow = y * w
+            for (x in 0 until w) {
+                val fx = x * scaleX
+                val x0 = fx.toInt().coerceIn(0, sw - 1)
+                val x1 = min(sw - 1, x0 + 1)
+                val tx = fx - x0
+                val v00 = smallMean[row0 + x0]
+                val v10 = smallMean[row0 + x1]
+                val v01 = smallMean[row1 + x0]
+                val v11 = smallMean[row1 + x1]
+                val top = v00 + (v10 - v00) * tx
+                val bottom = v01 + (v11 - v01) * tx
+                out[outRow + x] = (top + (bottom - top) * ty).roundToInt().coerceIn(0, 255)
+            }
+        }
         return out
     }
 }

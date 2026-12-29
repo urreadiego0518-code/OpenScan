@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.openscan.app.OpenScanApp
+import com.openscan.app.core.BitmapCache
 import com.openscan.app.core.defaultDocumentName
 import com.openscan.app.data.DocumentRepository
 import com.openscan.app.data.FileStorage
@@ -15,6 +16,7 @@ import com.openscan.app.domain.Quad
 import com.openscan.app.domain.ScanFilter
 import com.openscan.app.domain.ScanPage
 import com.openscan.app.domain.ScannedDocument
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.min
 
@@ -59,12 +62,28 @@ class SessionViewModel(
     val export: StateFlow<ExportState> = _export.asStateFlow()
 
     private var exportJob: Job? = null
+    private var importJob: Job? = null
 
-    fun newCaptureFile(): File = storage.newWorkFile("capture")
+    suspend fun createCaptureFile(): File = withContext(Dispatchers.IO) {
+        storage.newWorkFile("capture")
+    }
+
+    fun releaseCaptureFile(raw: File) {
+        viewModelScope.launch(Dispatchers.IO) {
+            storage.releaseAndDelete(raw.canonicalPath)
+        }
+    }
 
     fun addCapture(raw: File) {
         viewModelScope.launch {
-            val file = storage.importCapture(raw)
+            val file = try {
+                storage.importCapture(raw)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                storage.releaseAndDelete(raw.canonicalPath)
+                null
+            }
             _state.update { s ->
                 if (file == null) {
                     s.copy(message = "No se pudo procesar la foto.")
@@ -77,22 +96,45 @@ class SessionViewModel(
     }
 
     fun importUris(uris: List<Uri>, onDone: (added: Int) -> Unit = {}) {
-        if (uris.isEmpty() || _state.value.isImporting) return
-        _state.update { it.copy(isImporting = true) }
-        viewModelScope.launch {
+        if (uris.isEmpty()) return
+        var started = false
+        _state.update { s ->
+            if (s.isImporting) {
+                s
+            } else {
+                started = true
+                s.copy(isImporting = true)
+            }
+        }
+        if (!started) return
+
+        importJob = viewModelScope.launch {
             val files = mutableListOf<File>()
             var failed = 0
-            for (uri in uris) {
-                val file = storage.importFromUri(uri)
-                if (file != null) files += file else failed++
+            try {
+                for (uri in uris) {
+                    val file = storage.importFromUri(uri)
+                    if (file != null) files += file else failed++
+                }
+            } catch (e: CancellationException) {
+                files.forEach { storage.releaseAndDelete(it.canonicalPath) }
+                _state.update { it.copy(isImporting = false) }
+                throw e
             }
             _state.update { s ->
                 val added = files.map { ScanPage(sourcePath = it.absolutePath) }
+                val message = when {
+                    failed > 0 && files.isEmpty() ->
+                        "No se pudo importar ninguna de las $failed imagen(es) seleccionadas."
+                    failed > 0 ->
+                        "Se importaron ${files.size} imagen(es). No se pudieron importar $failed."
+                    else -> s.message
+                }
                 s.copy(
                     isImporting = false,
                     pages = s.pages + added,
                     selectedId = added.firstOrNull()?.id ?: s.selectedId,
-                    message = if (failed > 0) "No se pudieron importar $failed imagen(es)." else s.message
+                    message = message
                 )
             }
             onDone(files.size)
@@ -101,14 +143,25 @@ class SessionViewModel(
 
     fun select(id: String) = _state.update { it.copy(selectedId = id) }
 
-    fun updateQuad(id: String, quad: Quad) = updatePage(id) { it.copy(quad = quad) }
+    fun updateQuad(id: String, quad: Quad) {
+        BitmapCache.evictForPage(id)
+        updatePage(id) { it.copy(quad = quad) }
+    }
 
-    fun setFilter(id: String, filter: ScanFilter) = updatePage(id) { it.copy(filter = filter) }
+    fun setFilter(id: String, filter: ScanFilter) {
+        BitmapCache.evictForPage(id)
+        updatePage(id) { it.copy(filter = filter) }
+    }
 
-    fun setFilterForAll(filter: ScanFilter) =
+    fun setFilterForAll(filter: ScanFilter) {
+        BitmapCache.clear()
         _state.update { s -> s.copy(pages = s.pages.map { it.copy(filter = filter) }) }
+    }
 
-    fun rotate(id: String) = updatePage(id) { it.rotatedRight() }
+    fun rotate(id: String) {
+        BitmapCache.evictForPage(id)
+        updatePage(id) { it.rotatedRight() }
+    }
 
     /** Mueve la página [delta] posiciones (-1 izquierda, +1 derecha). */
     fun move(id: String, delta: Int) = _state.update { s ->
@@ -125,6 +178,7 @@ class SessionViewModel(
 
     fun delete(id: String) {
         val page = _state.value.pages.firstOrNull { it.id == id } ?: return
+        BitmapCache.evictForPage(id)
         _state.update { s ->
             val index = s.pages.indexOfFirst { it.id == id }
             val rest = s.pages.filterNot { it.id == id }
@@ -150,13 +204,18 @@ class SessionViewModel(
         if (pages.isEmpty() || _export.value is ExportState.Running) return
         _export.value = ExportState.Running(0, pages.size)
         exportJob = viewModelScope.launch {
-            val result = repository.createDocument(pages, name) { done, total ->
-                _export.value = ExportState.Running(done, total)
+            try {
+                val result = repository.createDocument(pages, name) { done, total ->
+                    _export.value = ExportState.Running(done, total)
+                }
+                _export.value = result.fold(
+                    onSuccess = { ExportState.Done(it) },
+                    onFailure = { ExportState.Failed(it.message ?: "No se pudo generar el PDF.") }
+                )
+            } catch (e: CancellationException) {
+                _export.value = ExportState.Idle
+                throw e
             }
-            _export.value = result.fold(
-                onSuccess = { ExportState.Done(it) },
-                onFailure = { ExportState.Failed(it.message ?: "No se pudo generar el PDF.") }
-            )
         }
     }
 
@@ -176,10 +235,19 @@ class SessionViewModel(
     fun clearSession() {
         exportJob?.cancel()
         exportJob = null
+        importJob?.cancel()
+        importJob = null
         val paths = _state.value.pages.map { it.sourcePath }
+        BitmapCache.clear()
         _state.value = SessionUiState()
         _export.value = ExportState.Idle
         viewModelScope.launch(Dispatchers.IO) { paths.forEach(storage::deleteWorkFile) }
+    }
+
+    override fun onCleared() {
+        exportJob?.cancel()
+        importJob?.cancel()
+        super.onCleared()
     }
 
     companion object {
