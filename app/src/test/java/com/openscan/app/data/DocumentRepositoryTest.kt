@@ -31,6 +31,9 @@ private class FakeDocumentDao : DocumentDao {
     override suspend fun findByFileName(fileName: String): DocumentEntity? =
         synchronized(rows) { rows.firstOrNull { it.fileName == fileName } }
 
+    override suspend fun findById(id: Long): DocumentEntity? =
+        synchronized(rows) { rows.firstOrNull { it.id == id } }
+
     override suspend fun insert(entity: DocumentEntity): Long {
         failInsert?.let { throw it }
         synchronized(rows) {

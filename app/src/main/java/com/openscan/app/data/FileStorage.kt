@@ -141,7 +141,7 @@ open class FileStorage(
         }
     }
 
-    private fun normalize(open: () -> InputStream?): File? {
+    open fun normalize(open: () -> InputStream?): File? {
         var outputFile: File? = null
         return try {
             val orientation = ImageProcessor.readOrientation(open)

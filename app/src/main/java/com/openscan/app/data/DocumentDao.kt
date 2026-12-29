@@ -13,6 +13,9 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE fileName = :fileName LIMIT 1")
     suspend fun findByFileName(fileName: String): DocumentEntity?
 
+    @Query("SELECT * FROM documents WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): DocumentEntity?
+
     @Insert
     suspend fun insert(entity: DocumentEntity): Long
 

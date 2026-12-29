@@ -79,10 +79,11 @@ fun HomeScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = Color.Transparent
-    ) { _ ->
+    ) { padding ->
         Box(
             Modifier
                 .fillMaxSize()
+                .padding(padding)
                 .background(Brush.verticalGradient(listOf(scheme.primaryContainer.copy(alpha = 0.55f), scheme.background)))
         ) {
             Column(

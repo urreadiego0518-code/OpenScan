@@ -70,8 +70,9 @@ fun CropScreen(pageId: String, vm: SessionViewModel, onBack: () -> Unit) {
 private fun CropContent(page: ScanPage, onConfirm: (Quad) -> Unit, onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var quad by remember(page.id) { mutableStateOf(page.quad) }
-    val image by produceState<ImageBitmap?>(null, page.sourcePath) {
-        value = withContext(Dispatchers.Default) {
+    var image by remember(page.id, page.sourcePath) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(page.sourcePath) {
+        image = withContext(Dispatchers.Default) {
             try {
                 ImageProcessor.loadPreview(page.sourcePath)?.asImageBitmap()
             } catch (e: OutOfMemoryError) {

@@ -12,6 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.InputStream
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -180,7 +181,9 @@ class FileStorageTest {
     fun importCaptureReleasesRawFileEvenWhenSourceIsUnreadable() = runBlocking {
         val pdfDir = tempFolder.newFolder("pdfs")
         val workDir = tempFolder.newFolder("work")
-        val storage = FileStorage(pdfDir, workDir)
+        val storage = object : FileStorage(pdfDir, workDir) {
+            override fun normalize(open: () -> InputStream?): File? = null
+        }
 
         val raw = storage.newWorkFile("capture").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         assertEquals(1, storage.activeWorkCount())

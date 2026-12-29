@@ -109,9 +109,11 @@ class DocumentRepository(
         withContext(Dispatchers.IO) {
             pdfMutex.withLock {
                 runCatching {
-                    val file = storage.pdfFile(document.fileName)
+                    val currentEntity = dao.findById(document.id)
+                    val activeFileName = currentEntity?.fileName ?: document.fileName
+                    val file = storage.pdfFile(activeFileName)
                     val quarantine = if (file.exists()) {
-                        storage.quarantinePdf(document.fileName)
+                        storage.quarantinePdf(activeFileName)
                             ?: throw IOException("No se pudo preparar la eliminación del archivo.")
                     } else {
                         null
@@ -120,7 +122,7 @@ class DocumentRepository(
                         dao.delete(document.id)
                     } catch (e: Exception) {
                         if (quarantine != null) {
-                            val restored = storage.restoreQuarantinedPdf(quarantine, document.fileName)
+                            val restored = storage.restoreQuarantinedPdf(quarantine, activeFileName)
                             if (!restored) {
                                 val msg = "CRÍTICO: falló Room al borrar y no se pudo restaurar ${quarantine.name}; se conserva en cuarentena."
                                 onDiagnostic(msg)

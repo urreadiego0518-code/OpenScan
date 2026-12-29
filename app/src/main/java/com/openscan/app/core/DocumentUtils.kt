@@ -13,7 +13,7 @@ fun sanitizeDocumentName(raw: String): String =
     raw.replace(INVALID_CHARS, " ")
         .replace(SPACES, " ")
         .trim()
-        .replace(PDF_SUFFIX, "")
+        .replace(Regex("(?i)\\.pdf"), "")
         .trim()
         .trimStart('.')
         .trimEnd('.')
