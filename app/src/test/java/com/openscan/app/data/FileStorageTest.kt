@@ -73,6 +73,26 @@ class FileStorageTest {
     }
 
     @Test
+    fun previewPdfFileIsProtectedUntilReleased() = runBlocking {
+        val pdfDir = tempFolder.newFolder("pdfs")
+        val workDir = tempFolder.newFolder("work")
+        val storage = FileStorage(pdfDir, workDir)
+
+        val preview = storage.newPreviewPdfFile().apply { writeText("%PDF-1.4") }
+        val orphan = File(workDir, "orphan_preview.pdf").apply { writeText("old") }
+
+        storage.clearInactiveTemp()
+
+        assertTrue("El PDF de vista previa activo debe preservarse", preview.exists())
+        assertFalse("El PDF huérfano debe eliminarse", orphan.exists())
+        assertEquals(1, storage.activeWorkCount())
+
+        storage.releaseAndDelete(preview.canonicalPath)
+        assertFalse(preview.exists())
+        assertEquals(0, storage.activeWorkCount())
+    }
+
+    @Test
     fun deterministicToctouAfterListFilesPreservesNewActiveFile() = runBlocking {
         val pdfDir = tempFolder.newFolder("pdfs")
         val workDir = tempFolder.newFolder("work")

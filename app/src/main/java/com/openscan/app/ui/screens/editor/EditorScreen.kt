@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
@@ -45,7 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -87,6 +87,8 @@ fun EditorScreen(
     onBack: () -> Unit,
     onCrop: (pageId: String) -> Unit,
     onAddFromCamera: () -> Unit,
+    onOpenOrganizer: () -> Unit,
+    onOpenPreview: () -> Unit,
     onFinished: () -> Unit
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -97,7 +99,6 @@ fun EditorScreen(
     val scheme = MaterialTheme.colorScheme
 
     var showDiscard by remember { mutableStateOf(false) }
-    var showName by remember { mutableStateOf(false) }
     var saveSource by remember { mutableStateOf<File?>(null) }
 
     val pages = state.pages
@@ -112,7 +113,11 @@ fun EditorScreen(
         if (uri != null && source != null) {
             scope.launch {
                 val ok = FileShare.saveCopy(context, source, uri)
-                Toast.makeText(context, context.getString(if (ok) R.string.editor_save_copy_ok else R.string.editor_save_copy_fail), Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(if (ok) R.string.editor_save_copy_ok else R.string.editor_save_copy_fail),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -130,15 +135,31 @@ fun EditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (pages.isEmpty()) "Escaneo" else "Páginas · ${pages.size}") },
+                title = {
+                    Text(
+                        if (pages.isEmpty()) stringResource(R.string.editor_title_empty)
+                        else stringResource(R.string.editor_title_pages, pages.size)
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = requestLeave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver") }
+                    IconButton(onClick = requestLeave) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.camera_back))
+                    }
                 },
                 actions = {
-                    IconButton(onClick = onAddFromCamera) { Icon(Icons.Outlined.CameraAlt, stringResource(R.string.editor_add_camera)) }
+                    if (pages.isNotEmpty()) {
+                        IconButton(onClick = onOpenOrganizer) {
+                            Icon(Icons.Outlined.GridView, stringResource(R.string.editor_open_organizer))
+                        }
+                    }
+                    IconButton(onClick = onAddFromCamera) {
+                        Icon(Icons.Outlined.CameraAlt, stringResource(R.string.editor_add_camera))
+                    }
                     IconButton(onClick = {
                         pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.editor_add_gallery)) }
+                    }) {
+                        Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.editor_add_gallery))
+                    }
                 }
             )
         },
@@ -146,7 +167,9 @@ fun EditorScreen(
     ) { padding ->
         if (pages.isEmpty() || selected == null) {
             EmptyEditor(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
                 importing = state.isImporting,
                 onCamera = onAddFromCamera,
                 onGallery = {
@@ -160,7 +183,11 @@ fun EditorScreen(
             }
             val index = state.selectedIndex
 
-            Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
                 Box(
                     Modifier
                         .weight(1f)
@@ -169,13 +196,30 @@ fun EditorScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .background(scheme.surfaceContainer)
                 ) {
-                    PageImage(page = selected, maxSide = 1200, modifier = Modifier.fillMaxSize().padding(8.dp))
+                    PageImage(
+                        page = selected,
+                        maxSide = 1200,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp)
+                    )
                     if (state.isImporting) {
-                        CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(12.dp)
+                                .size(22.dp),
+                            strokeWidth = 2.dp
+                        )
                     }
                 }
 
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
                     ActionItem(Icons.Outlined.Crop, stringResource(R.string.editor_crop)) { onCrop(selected.id) }
                     ActionItem(Icons.Outlined.Rotate90DegreesCw, stringResource(R.string.editor_rotate)) { vm.rotate(selected.id) }
                     ActionItem(
@@ -194,7 +238,10 @@ fun EditorScreen(
                 }
 
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -205,7 +252,9 @@ fun EditorScreen(
                             label = { Text(filter.label) }
                         )
                     }
-                    TextButton(onClick = { vm.setFilterForAll(selected.filter) }) { Text(stringResource(R.string.editor_apply_all)) }
+                    TextButton(onClick = { vm.setFilterForAll(selected.filter) }) {
+                        Text(stringResource(R.string.editor_apply_all))
+                    }
                 }
 
                 LazyRow(
@@ -227,9 +276,17 @@ fun EditorScreen(
                                 )
                                 .clickable { vm.select(page.id) }
                         ) {
-                            PageImage(page = page, maxSide = 320, modifier = Modifier.fillMaxSize().padding(2.dp))
+                            PageImage(
+                                page = page,
+                                maxSide = 320,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(2.dp)
+                            )
                             Surface(
-                                modifier = Modifier.align(Alignment.BottomStart).padding(4.dp),
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(4.dp),
                                 shape = RoundedCornerShape(6.dp),
                                 color = scheme.primary
                             ) {
@@ -245,14 +302,23 @@ fun EditorScreen(
                 }
 
                 Button(
-                    onClick = { showName = true },
+                    onClick = onOpenPreview,
                     enabled = !exporting,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(56.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .height(56.dp),
                     shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = scheme.tertiary, contentColor = scheme.onTertiary)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = scheme.tertiary,
+                        contentColor = scheme.onTertiary
+                    )
                 ) {
                     Icon(Icons.Outlined.PictureAsPdf, null)
-                    Text("  Generar PDF · ${pagesLabel(pages.size)}", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "  " + stringResource(R.string.editor_preview_pdf, pagesLabel(pages.size)),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
             }
         }
@@ -261,39 +327,20 @@ fun EditorScreen(
     if (showDiscard) {
         AlertDialog(
             onDismissRequest = { showDiscard = false },
-            title = { Text("¿Descartar escaneo?") },
-            text = { Text("Se perderán las ${pagesLabel(pages.size)} que aún no has convertido en PDF.") },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_body, pagesLabel(pages.size))) },
             confirmButton = {
                 TextButton(onClick = {
                     showDiscard = false
                     vm.clearSession()
                     onBack()
-                }) { Text("Descartar") }
+                }) { Text(stringResource(R.string.editor_discard_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { showDiscard = false }) { Text("Seguir editando") } }
-        )
-    }
-
-    if (showName) {
-        var name by remember { mutableStateOf(vm.suggestedName()) }
-        AlertDialog(
-            onDismissRequest = { showName = false },
-            title = { Text("Nombre del PDF") },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    label = { Text("Nombre") }
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showName = false
-                    vm.exportPdf(name)
-                }) { Text("Generar") }
-            },
-            dismissButton = { TextButton(onClick = { showName = false }) { Text("Cancelar") } }
+            dismissButton = {
+                TextButton(onClick = { showDiscard = false }) {
+                    Text(stringResource(R.string.editor_discard_keep))
+                }
+            }
         )
     }
 
@@ -302,17 +349,21 @@ fun EditorScreen(
 
         is ExportState.Running -> AlertDialog(
             onDismissRequest = {},
-            title = { Text("Generando PDF…") },
+            title = { Text(stringResource(R.string.preview_saving_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LinearProgressIndicator(
                         progress = { if (e.total == 0) 0f else e.done.toFloat() / e.total },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Procesadas ${e.done} de ${e.total}")
+                    Text(stringResource(R.string.preview_generating, e.done, e.total))
                 }
             },
-            confirmButton = { TextButton(onClick = vm::cancelExport) { Text("Cancelar") } }
+            confirmButton = {
+                TextButton(onClick = vm::cancelExport) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
         )
 
         is ExportState.Done -> ExportDoneDialog(
@@ -320,13 +371,13 @@ fun EditorScreen(
             onOpen = {
                 val file = vm.fileFor(e.document)
                 if (file == null || !FileShare.openPdf(context, file)) {
-                    Toast.makeText(context, "No hay ningún visor de PDF instalado.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.preview_no_viewer), Toast.LENGTH_LONG).show()
                 }
             },
             onShare = {
                 val file = vm.fileFor(e.document)
                 if (file == null || !FileShare.sharePdf(context, file, e.document.name)) {
-                    Toast.makeText(context, "No se pudo compartir el archivo.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.preview_share_fail), Toast.LENGTH_LONG).show()
                 }
             },
             onSaveCopy = {
@@ -346,9 +397,13 @@ fun EditorScreen(
 
         is ExportState.Failed -> AlertDialog(
             onDismissRequest = vm::dismissExport,
-            title = { Text("No se pudo generar el PDF") },
+            title = { Text(stringResource(R.string.preview_save_failed)) },
             text = { Text(e.message) },
-            confirmButton = { TextButton(onClick = vm::dismissExport) { Text("Cerrar") } }
+            confirmButton = {
+                TextButton(onClick = vm::dismissExport) {
+                    Text(stringResource(R.string.camera_dismiss))
+                }
+            }
         )
     }
 }
@@ -364,21 +419,27 @@ private fun ExportDoneDialog(
     AlertDialog(
         onDismissRequest = {},
         icon = { Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.tertiary) },
-        title = { Text("PDF listo", textAlign = TextAlign.Center) },
+        title = { Text(stringResource(R.string.preview_done_title), textAlign = TextAlign.Center) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(document.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${pagesLabel(document.pageCount)} · ${formatFileSize(document.sizeBytes)}. Guardado en Mis PDFs.",
+                    "${pagesLabel(document.pageCount)} · ${formatFileSize(document.sizeBytes)}.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                FilledTonalButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text("Abrir") }
-                FilledTonalButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Compartir") }
-                FilledTonalButton(onClick = onSaveCopy, modifier = Modifier.fillMaxWidth()) { Text("Guardar una copia…") }
+                FilledTonalButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.preview_action_open))
+                }
+                FilledTonalButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.preview_action_share))
+                }
+                FilledTonalButton(onClick = onSaveCopy, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.preview_action_save_copy))
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onFinish) { Text("Listo") } }
+        confirmButton = { TextButton(onClick = onFinish) { Text(stringResource(R.string.camera_done)) } }
     )
 }
 
@@ -405,17 +466,17 @@ private fun EmptyEditor(modifier: Modifier, importing: Boolean, onCamera: () -> 
     ) {
         if (importing) {
             CircularProgressIndicator()
-            Text("Importando…", modifier = Modifier.padding(top = 16.dp))
+            Text(stringResource(R.string.home_importing), modifier = Modifier.padding(top = 16.dp))
         } else {
-            Text("No hay páginas", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.organizer_empty), style = MaterialTheme.typography.titleLarge)
             Text(
-                "Añade fotos con la cámara o desde tu galería.",
+                stringResource(R.string.editor_empty_body),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
-            Button(onClick = onCamera) { Text("Tomar foto") }
-            TextButton(onClick = onGallery) { Text("Importar de la galería") }
+            Button(onClick = onCamera) { Text(stringResource(R.string.camera_take_photo)) }
+            TextButton(onClick = onGallery) { Text(stringResource(R.string.home_import)) }
         }
     }
 }

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Docluma</string>
+    <string name="common_cancel">Cancelar</string>
+
     <string name="home_subtitle">Convierte fotos en PDFs listos para compartir. Gratis, sin cuentas y sin internet.</string>
     <string name="home_scan">Escanear con la cámara</string>
     <string name="home_import">Importar desde la galería</string>
@@ -25,7 +27,19 @@
     <string name="camera_perm_grant">Conceder permiso</string>
     <string name="camera_perm_settings">Abrir ajustes de la app</string>
     <string name="camera_back">Volver</string>
+    <string name="camera_auto_on">Auto: Sí</string>
+    <string name="camera_auto_off">Auto: No</string>
+    <string name="camera_status_searching">Buscando documento…</string>
+    <string name="camera_status_hold_still">Mantén firme…</string>
+    <string name="camera_status_ready">Capturando…</string>
+    <string name="camera_status_capturing">Guardando foto…</string>
+    <string name="camera_status_captured">Foto capturada</string>
+    <string name="camera_status_manual">Modo manual</string>
+    <string name="camera_retake_last">Repetir última</string>
 
+    <string name="editor_title_empty">Escaneo</string>
+    <string name="editor_title_pages">Páginas · %1$d</string>
+    <string name="editor_empty_body">Añade fotos con la cámara o desde tu galería.</string>
     <string name="editor_crop">Recortar</string>
     <string name="editor_rotate">Rotar</string>
     <string name="editor_move_left">Mover izquierda</string>
@@ -35,7 +49,45 @@
     <string name="editor_apply_all">Aplicar a todas</string>
     <string name="editor_add_camera">Añadir con la cámara</string>
     <string name="editor_add_gallery">Añadir desde la galería</string>
+    <string name="editor_open_organizer">Organizar páginas</string>
+    <string name="editor_preview_pdf">Vista previa PDF · %1$s</string>
+    <string name="editor_discard_title">¿Descartar escaneo?</string>
+    <string name="editor_discard_body">Se perderán las %1$s que aún no has convertido en PDF.</string>
+    <string name="editor_discard_confirm">Descartar</string>
+    <string name="editor_discard_keep">Seguir editando</string>
     <string name="editor_save_copy_missing">El archivo PDF ya no está disponible para guardar una copia.</string>
     <string name="editor_save_copy_ok">PDF guardado.</string>
     <string name="editor_save_copy_fail">No se pudo guardar el PDF.</string>
+
+    <string name="organizer_title">Organizar páginas</string>
+    <string name="organizer_count_one">1 página en el documento</string>
+    <string name="organizer_count_many">%1$d páginas en el documento</string>
+    <string name="organizer_back">Volver al editor</string>
+    <string name="organizer_empty">No hay páginas</string>
+    <string name="organizer_hint">Mantén presionada una página para arrastrarla o usa las flechas para cambiar el orden.</string>
+    <string name="organizer_page_desc">Página %1$d de %2$d</string>
+    <string name="organizer_drag_handle">Arrastrar para reordenar</string>
+    <string name="organizer_move_earlier">Mover página %1$d antes</string>
+    <string name="organizer_move_later">Mover página %1$d después</string>
+    <string name="organizer_delete_page">Eliminar página %1$d</string>
+    <string name="organizer_delete_confirm_title">¿Eliminar página?</string>
+    <string name="organizer_delete_confirm_body">Se eliminará la página %1$d de esta sesión.</string>
+    <string name="organizer_preview_pdf">Vista previa del PDF</string>
+
+    <string name="preview_title">Vista previa del PDF</string>
+    <string name="preview_back_organizer">Volver al organizador</string>
+    <string name="preview_generating">Procesadas %1$d de %2$d páginas…</string>
+    <string name="preview_page_indicator">Página %1$d de %2$d</string>
+    <string name="preview_name_label">Nombre del PDF</string>
+    <string name="preview_edit_order">Organizar</string>
+    <string name="preview_save_pdf">Guardar PDF</string>
+    <string name="preview_saving_title">Guardando PDF…</string>
+    <string name="preview_save_failed">No se pudo guardar el PDF</string>
+    <string name="preview_render_error">No se pudo mostrar la vista previa del PDF.</string>
+    <string name="preview_done_title">PDF listo</string>
+    <string name="preview_action_open">Abrir</string>
+    <string name="preview_action_share">Compartir</string>
+    <string name="preview_action_save_copy">Guardar una copia…</string>
+    <string name="preview_no_viewer">No hay ningún visor de PDF instalado.</string>
+    <string name="preview_share_fail">No se pudo compartir el archivo.</string>
 </resources>

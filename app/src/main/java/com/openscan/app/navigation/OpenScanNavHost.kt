@@ -16,11 +16,15 @@ import com.openscan.app.ui.screens.editor.SessionViewModel
 import com.openscan.app.ui.screens.history.HistoryScreen
 import com.openscan.app.ui.screens.history.HistoryViewModel
 import com.openscan.app.ui.screens.home.HomeScreen
+import com.openscan.app.ui.screens.organizer.OrganizerScreen
+import com.openscan.app.ui.screens.preview.PdfPreviewScreen
 
 object Routes {
     const val HOME = "home"
     const val CAMERA = "camera"
     const val EDITOR = "editor"
+    const val ORGANIZER = "organizer"
+    const val PDF_PREVIEW = "pdf_preview"
     const val HISTORY = "history"
     const val CROP = "crop/{pageId}"
     fun crop(pageId: String) = "crop/$pageId"
@@ -67,6 +71,31 @@ fun OpenScanNavHost(
                 onBack = { nav.popBackStack() },
                 onCrop = { id -> nav.navigate(Routes.crop(id)) { launchSingleTop = true } },
                 onAddFromCamera = { nav.navigate(Routes.CAMERA) { launchSingleTop = true } },
+                onOpenOrganizer = { nav.navigate(Routes.ORGANIZER) { launchSingleTop = true } },
+                onOpenPreview = { nav.navigate(Routes.PDF_PREVIEW) { launchSingleTop = true } },
+                onFinished = {
+                    nav.navigate(Routes.HOME) {
+                        popUpTo(Routes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(Routes.ORGANIZER) {
+            OrganizerScreen(
+                vm = session,
+                onBack = { nav.popBackStack() },
+                onPreviewPdf = { nav.navigate(Routes.PDF_PREVIEW) { launchSingleTop = true } }
+            )
+        }
+        composable(Routes.PDF_PREVIEW) {
+            PdfPreviewScreen(
+                vm = session,
+                onBackToOrganizer = {
+                    if (!nav.popBackStack(Routes.ORGANIZER, inclusive = false)) {
+                        nav.navigate(Routes.ORGANIZER) { launchSingleTop = true }
+                    }
+                },
                 onFinished = {
                     nav.navigate(Routes.HOME) {
                         popUpTo(Routes.HOME) { inclusive = false }

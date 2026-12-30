@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -113,6 +114,30 @@ class DocumentRepositoryTest {
     }
 
     @Test
+    fun createDocumentFromPreparedPdfCopiesFileAndRegistersRow() = runBlocking {
+        val prepared = storage.newPreviewPdfFile().apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+        val doc = repository.createDocumentFromPreparedPdf(prepared, pageCount = 12, name = "Lote").getOrThrow()
+
+        assertEquals("Lote.pdf", doc.fileName)
+        assertEquals(12, doc.pageCount)
+        assertEquals(5L, doc.sizeBytes)
+        assertTrue(storage.pdfFile("Lote.pdf").exists())
+        assertTrue(prepared.exists())
+    }
+
+    @Test
+    fun createDocumentFromPreparedPdfRollsBackTargetWhenDaoFails() = runBlocking {
+        val prepared = storage.newPreviewPdfFile().apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+        dao.failInsert = IllegalStateException("DB insert failed")
+
+        val result = repository.createDocumentFromPreparedPdf(prepared, pageCount = 3, name = "Fallo")
+
+        assertTrue(result.isFailure)
+        assertFalse(storage.pdfFile("Fallo.pdf").exists())
+        assertTrue(prepared.exists())
+    }
+
+    @Test
     fun createDocumentHandlesDuplicateNamesWithoutOverwriting() = runBlocking {
         val d1 = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "Recibo").getOrThrow()
         val d2 = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "Recibo").getOrThrow()
@@ -133,6 +158,52 @@ class DocumentRepositoryTest {
         assertTrue(renameResult.isFailure)
         assertTrue(storage.pdfFile("Original.pdf").exists())
         assertFalse(storage.pdfFile("NuevoNombre.pdf").exists())
+    }
+
+    @Test
+    fun renameUsesCurrentRoomFileNameWhenCallerHoldsStaleSnapshot() = runBlocking {
+        val stale = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "Uno").getOrThrow()
+        assertTrue(repository.rename(stale, "Dos").isSuccess)
+
+        val secondRename = repository.rename(stale, "Tres")
+
+        assertTrue(secondRename.isSuccess)
+        assertFalse(storage.pdfFile("Uno.pdf").exists())
+        assertFalse(storage.pdfFile("Dos.pdf").exists())
+        assertTrue(storage.pdfFile("Tres.pdf").exists())
+        assertEquals("Tres.pdf", dao.findById(stale.id)?.fileName)
+    }
+
+    @Test
+    fun renameFailsExplicitlyWhenDocumentNoLongerExists() = runBlocking {
+        val doc = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "Temporal").getOrThrow()
+        assertTrue(repository.delete(doc).isSuccess)
+
+        val renameDifferent = repository.rename(doc, "Otro")
+        val renameSame = repository.rename(doc, doc.name)
+
+        assertTrue(renameDifferent.isFailure)
+        assertTrue(renameDifferent.exceptionOrNull() is IllegalStateException)
+        assertTrue(renameSame.isFailure)
+        assertTrue(renameSame.exceptionOrNull() is IllegalStateException)
+        assertEquals(null, dao.findById(doc.id))
+        assertTrue(pdfDir.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun deleteIsIdempotentAndDoesNotDeleteReusedFileNameWhenRowIsMissing() = runBlocking {
+        val first = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "MismoNombre").getOrThrow()
+        assertTrue(repository.delete(first).isSuccess)
+
+        val second = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "MismoNombre").getOrThrow()
+        assertEquals("MismoNombre.pdf", second.fileName)
+
+        val staleDelete = repository.delete(first)
+
+        assertTrue(staleDelete.isSuccess)
+        assertNotNull(dao.findById(second.id))
+        assertTrue(storage.pdfFile("MismoNombre.pdf").exists())
+        assertTrue(diagnostics.any { it.contains("idempotente") })
     }
 
     @Test
@@ -176,16 +247,13 @@ class DocumentRepositoryTest {
 
     @Test
     fun recoverQuarantinedFilesHandlesRestorableAmbiguousAndOrphanedConservatively() = runBlocking {
-        // 1. Restaurable: existe en Room, NO existe original, SÍ existe .deleting
         val d1 = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "Restaurable").getOrThrow()
         val q1 = storage.quarantinePdf(d1.fileName)!!
         assertFalse(storage.pdfFile(d1.fileName).exists())
 
-        // 2. Ambiguo: existe en Room, SÍ existe original Y SÍ existe .deleting
         val d2 = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "Ambiguo").getOrThrow()
         val q2 = File(pdfDir, "${d2.fileName}.deleting").apply { writeText("duplicado") }
 
-        // 3. Huérfano: NO existe en Room, SÍ existe .deleting -> NO debe borrarse automáticamente
         val q3 = File(pdfDir, "SinRegistro.pdf.deleting").apply { writeText("datos") }
 
         val report = repository.recoverQuarantinedFiles()
@@ -203,30 +271,37 @@ class DocumentRepositoryTest {
 
     @Test
     fun concurrentRenameAndDeleteAreSerializedSafely() = runBlocking {
-        val doc = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), "Concurrente").getOrThrow()
-        val results = listOf(
-            async { repository.rename(doc, "Renombrado") },
-            async { repository.delete(doc) }
-        ).awaitAll()
+        repeat(50) { iteration ->
+            val origName = "Concurrente_$iteration"
+            val renamedName = "Renombrado_$iteration"
+            val doc = repository.createDocument(listOf(ScanPage(sourcePath = "p1.jpg")), origName).getOrThrow()
+            val results = listOf(
+                async { repository.rename(doc, renamedName) },
+                async { repository.delete(doc) }
+            ).awaitAll()
 
-        assertEquals(2, results.size)
-        val pdfFiles = pdfDir.listFiles()?.filter { it.name.endsWith(".pdf") }.orEmpty()
-        val quarantineFiles = pdfDir.listFiles()?.filter { it.name.endsWith(".deleting") }.orEmpty()
-        assertTrue("No deben quedar archivos .deleting tras concurrencia limpia", quarantineFiles.isEmpty())
+            assertEquals(2, results.size)
+            val relatedFiles = pdfDir.listFiles()?.filter {
+                it.name.startsWith(origName) || it.name.startsWith(renamedName)
+            }.orEmpty()
+            val quarantineFiles = relatedFiles.filter { it.name.endsWith(".deleting") }
+            val pdfFiles = relatedFiles.filter { it.name.endsWith(".pdf") }
+            assertTrue("No deben quedar archivos .deleting tras concurrencia limpia", quarantineFiles.isEmpty())
 
-        val origRow = dao.findByFileName("Concurrente.pdf")
-        val renamedRow = dao.findByFileName("Renombrado.pdf")
-        when {
-            origRow == null && renamedRow == null -> {
-                assertTrue("Si Room borró el documento, no debe quedar PDF en disco", pdfFiles.isEmpty())
+            val origRow = dao.findByFileName("$origName.pdf")
+            val renamedRow = dao.findByFileName("$renamedName.pdf")
+            when {
+                origRow == null && renamedRow == null -> {
+                    assertTrue("Si Room borró el documento, no debe quedar PDF en disco", pdfFiles.isEmpty())
+                }
+                origRow != null && renamedRow == null -> {
+                    assertEquals(listOf("$origName.pdf"), pdfFiles.map { it.name })
+                }
+                origRow == null && renamedRow != null -> {
+                    assertEquals(listOf("$renamedName.pdf"), pdfFiles.map { it.name })
+                }
+                else -> throw AssertionError("Estado inconsistente: ambos registros existen en Room")
             }
-            origRow != null && renamedRow == null -> {
-                assertEquals(listOf("Concurrente.pdf"), pdfFiles.map { it.name })
-            }
-            origRow == null && renamedRow != null -> {
-                assertEquals(listOf("Renombrado.pdf"), pdfFiles.map { it.name })
-            }
-            else -> throw AssertionError("Estado inconsistente: ambos registros existen en Room")
         }
     }
 

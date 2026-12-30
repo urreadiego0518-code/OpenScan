@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Docluma</string>
+    <string name="common_cancel">Cancel</string>
+
     <string name="home_subtitle">Turn photos into ready-to-share PDFs. Free, no accounts, no internet.</string>
     <string name="home_scan">Scan with camera</string>
     <string name="home_import">Import from gallery</string>
@@ -25,7 +27,19 @@
     <string name="camera_perm_grant">Grant permission</string>
     <string name="camera_perm_settings">Open app settings</string>
     <string name="camera_back">Back</string>
+    <string name="camera_auto_on">Auto: On</string>
+    <string name="camera_auto_off">Auto: Off</string>
+    <string name="camera_status_searching">Looking for document…</string>
+    <string name="camera_status_hold_still">Hold steady…</string>
+    <string name="camera_status_ready">Capturing…</string>
+    <string name="camera_status_capturing">Saving photo…</string>
+    <string name="camera_status_captured">Photo captured</string>
+    <string name="camera_status_manual">Manual mode</string>
+    <string name="camera_retake_last">Retake last</string>
 
+    <string name="editor_title_empty">Scan</string>
+    <string name="editor_title_pages">Pages · %1$d</string>
+    <string name="editor_empty_body">Add photos using the camera or from your gallery.</string>
     <string name="editor_crop">Crop</string>
     <string name="editor_rotate">Rotate</string>
     <string name="editor_move_left">Move left</string>
@@ -35,7 +49,45 @@
     <string name="editor_apply_all">Apply to all</string>
     <string name="editor_add_camera">Add from camera</string>
     <string name="editor_add_gallery">Add from gallery</string>
+    <string name="editor_open_organizer">Organize pages</string>
+    <string name="editor_preview_pdf">Preview PDF · %1$s</string>
+    <string name="editor_discard_title">Discard scan?</string>
+    <string name="editor_discard_body">The %1$s not yet converted to PDF will be lost.</string>
+    <string name="editor_discard_confirm">Discard</string>
+    <string name="editor_discard_keep">Keep editing</string>
     <string name="editor_save_copy_missing">The PDF file is no longer available to save a copy.</string>
     <string name="editor_save_copy_ok">PDF saved.</string>
     <string name="editor_save_copy_fail">Could not save the PDF.</string>
+
+    <string name="organizer_title">Organize pages</string>
+    <string name="organizer_count_one">1 page in document</string>
+    <string name="organizer_count_many">%1$d pages in document</string>
+    <string name="organizer_back">Back to editor</string>
+    <string name="organizer_empty">No pages yet</string>
+    <string name="organizer_hint">Long-press a page to drag it, or use the arrows to reorder.</string>
+    <string name="organizer_page_desc">Page %1$d of %2$d</string>
+    <string name="organizer_drag_handle">Drag to reorder</string>
+    <string name="organizer_move_earlier">Move page %1$d earlier</string>
+    <string name="organizer_move_later">Move page %1$d later</string>
+    <string name="organizer_delete_page">Delete page %1$d</string>
+    <string name="organizer_delete_confirm_title">Delete page?</string>
+    <string name="organizer_delete_confirm_body">Page %1$d will be removed from this session.</string>
+    <string name="organizer_preview_pdf">Preview PDF</string>
+
+    <string name="preview_title">PDF preview</string>
+    <string name="preview_back_organizer">Back to organizer</string>
+    <string name="preview_generating">Processed %1$d of %2$d pages…</string>
+    <string name="preview_page_indicator">Page %1$d of %2$d</string>
+    <string name="preview_name_label">PDF name</string>
+    <string name="preview_edit_order">Organize</string>
+    <string name="preview_save_pdf">Save PDF</string>
+    <string name="preview_saving_title">Saving PDF…</string>
+    <string name="preview_save_failed">Could not save PDF</string>
+    <string name="preview_render_error">Could not display the PDF preview.</string>
+    <string name="preview_done_title">PDF ready</string>
+    <string name="preview_action_open">Open</string>
+    <string name="preview_action_share">Share</string>
+    <string name="preview_action_save_copy">Save a copy…</string>
+    <string name="preview_no_viewer">No PDF viewer app is installed.</string>
+    <string name="preview_share_fail">Could not share the file.</string>
 </resources>

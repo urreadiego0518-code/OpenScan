@@ -66,32 +66,76 @@ class DocumentRepository(
     }
 
     /**
+     * Guarda un PDF previamente generado y validado (por ejemplo, desde la vista previa)
+     * sin volver a renderizar las páginas. Revierte el archivo si falla el registro en Room.
+     */
+    suspend fun createDocumentFromPreparedPdf(
+        preparedFile: File,
+        pageCount: Int,
+        name: String
+    ): Result<ScannedDocument> = withContext(Dispatchers.IO) {
+        pdfMutex.withLock {
+            if (!preparedFile.exists() || preparedFile.length() <= 0L) {
+                return@withLock Result.failure(IOException("La vista previa del PDF ya no está disponible."))
+            }
+            val baseName = sanitizeDocumentName(name).ifEmpty { defaultDocumentName() }
+            val fileName = storage.uniqueFileName(baseName)
+            val displayName = fileName.removeSuffix(".pdf")
+            val target = storage.pdfFile(fileName)
+
+            runCatching {
+                if (!storage.copyFileTo(preparedFile, target)) {
+                    throw IOException("No se pudo guardar el archivo PDF.")
+                }
+                val size = target.length()
+                val entity = DocumentEntity(
+                    name = displayName,
+                    fileName = fileName,
+                    pageCount = pageCount,
+                    sizeBytes = size,
+                    createdAt = System.currentTimeMillis()
+                )
+                entity.copy(id = dao.insert(entity)).toDomain()
+            }.onFailure {
+                if (target.exists() && !target.delete()) {
+                    onDiagnostic("No se pudo eliminar PDF parcial tras fallo de registro: ${target.name}")
+                }
+            }
+        }
+    }
+
+    /**
      * Renombra el documento y el archivo físico manteniendo sincronizados disco y Room.
+     * Consulta siempre la fila vigente en Room bajo [pdfMutex] para no operar sobre un nombre obsoleto.
+     * Si el documento ya no existe en Room, falla explícitamente con [IllegalStateException].
      * Si la actualización en base de datos falla, revierte el renombre del archivo físico.
      */
     suspend fun rename(document: ScannedDocument, newName: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             pdfMutex.withLock {
                 runCatching {
+                    val currentEntity = dao.findById(document.id)
+                        ?: throw IllegalStateException("El documento ya no existe.")
+                    val activeFileName = currentEntity.fileName
                     val clean = sanitizeDocumentName(newName)
                     require(clean.isNotEmpty()) { "El nombre no puede estar vacío." }
-                    val newFileName = storage.uniqueFileName(clean, excluding = document.fileName)
+                    val newFileName = storage.uniqueFileName(clean, excluding = activeFileName)
                     var renamedOnDisk = false
-                    if (newFileName != document.fileName) {
-                        val oldFile = storage.pdfFile(document.fileName)
+                    if (newFileName != activeFileName) {
+                        val oldFile = storage.pdfFile(activeFileName)
                         if (!oldFile.exists()) {
                             throw IOException("El archivo original ya no existe en el dispositivo.")
                         }
-                        if (!storage.renamePdf(document.fileName, newFileName)) {
+                        if (!storage.renamePdf(activeFileName, newFileName)) {
                             throw IOException("No se pudo renombrar el archivo.")
                         }
                         renamedOnDisk = true
                     }
                     try {
-                        dao.rename(document.id, newFileName.removeSuffix(".pdf"), newFileName)
+                        dao.rename(currentEntity.id, newFileName.removeSuffix(".pdf"), newFileName)
                     } catch (e: Exception) {
-                        if (renamedOnDisk && !storage.renamePdf(newFileName, document.fileName)) {
-                            val msg = "CRÍTICO: falló Room al renombrar y falló rollback físico de $newFileName a ${document.fileName}"
+                        if (renamedOnDisk && !storage.renamePdf(newFileName, activeFileName)) {
+                            val msg = "CRÍTICO: falló Room al renombrar y falló rollback físico de $newFileName a $activeFileName"
                             onDiagnostic(msg)
                             throw IOException(msg, e)
                         }
@@ -103,14 +147,21 @@ class DocumentRepository(
 
     /**
      * Borra un documento usando cuarentena temporal (.deleting) para permitir rollback
-     * si falla la eliminación en Room. Nunca oculta fallos de restauración ni de limpieza.
+     * si falla la eliminación en Room. Consulta siempre la fila vigente en Room bajo [pdfMutex]:
+     * si el documento ya no existe, termina como operación idempotente sin tocar ningún archivo
+     * (evitando borrar un documento posterior que haya reutilizado el mismo nombre).
+     * Nunca oculta fallos de restauración ni de limpieza.
      */
     suspend fun delete(document: ScannedDocument): Result<Unit> =
         withContext(Dispatchers.IO) {
             pdfMutex.withLock {
                 runCatching {
                     val currentEntity = dao.findById(document.id)
-                    val activeFileName = currentEntity?.fileName ?: document.fileName
+                    if (currentEntity == null) {
+                        onDiagnostic("Eliminación omitida (idempotente): documento id=${document.id} ya no existe en Room.")
+                        return@runCatching
+                    }
+                    val activeFileName = currentEntity.fileName
                     val file = storage.pdfFile(activeFileName)
                     val quarantine = if (file.exists()) {
                         storage.quarantinePdf(activeFileName)
@@ -119,7 +170,7 @@ class DocumentRepository(
                         null
                     }
                     try {
-                        dao.delete(document.id)
+                        dao.delete(currentEntity.id)
                     } catch (e: Exception) {
                         if (quarantine != null) {
                             val restored = storage.restoreQuarantinedPdf(quarantine, activeFileName)

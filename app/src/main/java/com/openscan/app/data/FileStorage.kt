@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
@@ -16,7 +17,7 @@ import java.util.UUID
 /**
  * Almacenamiento interno privado (sin permisos):
  *  - filesDir/pdfs → PDFs finales
- *  - cacheDir/work → imágenes de trabajo de la sesión de edición
+ *  - cacheDir/work → imágenes de trabajo y PDF temporal de vista previa
  *
  * Todas las rutas internas se normalizan con [canonicalFile] / [canonicalPath]
  * para evitar discrepancias por symlinks y bloquear path traversal.
@@ -62,6 +63,21 @@ open class FileStorage(
             n++
         }
         return candidate
+    }
+
+    /** Copia de forma segura un archivo origen hacia [target] validando que el destino esté dentro de pdfDir. */
+    open fun copyFileTo(source: File, target: File): Boolean = try {
+        val safeTarget = ensureInside(pdfDir, target)
+        FileInputStream(source).use { input ->
+            FileOutputStream(safeTarget).use { output ->
+                input.copyTo(output, bufferSize = 64 * 1024)
+            }
+        }
+        true
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 
     /** Renombra un PDF dentro de pdfDir de forma segura. */
@@ -118,6 +134,16 @@ open class FileStorage(
     fun newWorkFile(prefix: String = "page"): File {
         val cWorkDir = canonicalDir(workDir)
         val file = ensureInside(cWorkDir, File(cWorkDir, "${prefix}_${UUID.randomUUID()}.jpg"))
+        synchronized(activeWorkPaths) {
+            activeWorkPaths.add(file.canonicalPath)
+        }
+        return file
+    }
+
+    /** Archivo temporal único para vista previa de PDF, protegido contra clearInactiveTemp(). */
+    fun newPreviewPdfFile(): File {
+        val cWorkDir = canonicalDir(workDir)
+        val file = ensureInside(cWorkDir, File(cWorkDir, "preview_${UUID.randomUUID()}.pdf"))
         synchronized(activeWorkPaths) {
             activeWorkPaths.add(file.canonicalPath)
         }
